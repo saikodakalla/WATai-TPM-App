@@ -1,0 +1,38 @@
+[
+  {
+    "id": "tricky_symbol_expansion_01",
+    "category": "Symbol expansion",
+    "text": "The reaction requires ≥500 μL of H₂O₂ (30% w/v) at 37±2°C, yielding ≈2.5×10⁶ CFU/mL — a 3× improvement over the control at pH 7.4±0.1.",
+    "reference_text": "The reaction requires greater than or equal to five hundred microlitres of H 2 O 2, thirty percent weight by volume, at thirty seven plus or minus two degrees Celsius, yielding approximately two point five times ten to the sixth C F U per millilitre, a three times improvement over the control at p H seven point four plus or minus zero point one.",
+    "notes": "Unicode symbols, units, formulas, and scientific notation.",
+    "source": "Trelis Tricky TTS (MIT)",
+    "source_url": "https://huggingface.co/datasets/Trelis/tricky-tts-public"
+  },
+  {
+    "id": "tricky_abbreviations_01",
+    "category": "Abbreviation reading",
+    "text": "Dr. K.R. Liu, M.D., Ph.D., F.A.C.C., presented in Vol. XII of IEEE Trans. on Bioinformatics (pp. 89–104), arguing that the rpoB gene's S531L mutation remains the gold standard vs. the newer katG assay endorsed by CLSI.",
+    "reference_text": "Doctor K R Liu, M D, P H D, F A C C, presented in Volume twelve of I triple E Transactions on Bioinformatics, pages eighty nine to one hundred four, arguing that the R P O B gene's S 531 L mutation remains the gold standard versus the newer kat G assay endorsed by C L S I.",
+    "notes": "Titles, credentials, Roman numerals, initialisms, genes, and abbreviations.",
+    "source": "Trelis Tricky TTS (MIT)",
+    "source_url": "https://huggingface.co/datasets/Trelis/tricky-tts-public"
+  },
+  {
+    "id": "tricky_proper_nouns_01",
+    "category": "Proper nouns",
+    "text": "Saoirse Ní Chaoilfhinn from Dún Laoghaire benchmarked deepseek-ai/DeepSeek-R1-0528 against Qwen/Qwen3-235B-A22B on MMLU-Pro, while her colleague Siobhán Ó Riain from Inis Meáin evaluated mistralai/Mixtral-8x22B-Instruct-v0.1 on GSM8K.",
+    "reference_text": "Seersha Nee Keelin from Doon Leery benchmarked deepseek AI slash DeepSeek R1 0528 against Kwen slash Kwen 3 235B A 22B on M M L U Pro, while her colleague Shihvawn Oh Ree-an from Inish Maan evaluated mistral AI slash Mixtral 8 times 22B Instruct v zero point one on G S M 8 K.",
+    "notes": "Irish names, model identifiers, slash notation, and benchmark names.",
+    "source": "Trelis Tricky TTS (MIT)",
+    "source_url": "https://huggingface.co/datasets/Trelis/tricky-tts-public"
+  },
+  {
+    "id": "tricky_prosody_01",
+    "category": "Prosody & punctuation",
+    "text": "He started snoring — zzz, zzz — right in the middle of the lecture. \"Psst,\" she hissed, nudging him. \"Wake up!\" He jolted awake. \"Huh? What... what happened?\" She sighed. \"Shhh — just pay attention.\" Outside, the wind went whoosh through the open window, and somewhere far off... drip, drip, drip.",
+    "reference_text": "He started snoring, zzz, zzz, right in the middle of the lecture. Psst, she hissed, nudging him. Wake up! He jolted awake. Huh? What... what happened? She sighed. Shhh, just pay attention. Outside, the wind went whoosh through the open window, and somewhere far off... drip, drip, drip.",
+    "notes": "Onomatopoeia, direct speech, pauses, ellipses, and rhythmic phrasing.",
+    "source": "Trelis Tricky TTS (MIT)",
+    "source_url": "https://huggingface.co/datasets/Trelis/tricky-tts-public"
+  }
+]
