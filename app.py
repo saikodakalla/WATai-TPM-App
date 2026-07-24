@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import html
 import json
 from pathlib import Path
 
@@ -86,9 +87,9 @@ def normalized_cost(values: pd.Series) -> pd.Series:
     return pd.Series(0.5, index=filled.index) if span == 0 else (filled - filled.min()) / span
 
 
-def recommendation(summary: pd.DataFrame, detailed: pd.DataFrame, use_case: str) -> tuple[str | None, str]:
+def recommendation(summary: pd.DataFrame, detailed: pd.DataFrame, use_case: str) -> tuple[str | None, str, pd.DataFrame, str]:
     if summary.empty:
-        return None, "Run a benchmark to generate a recommendation."
+        return None, "Run a benchmark to generate a recommendation.", pd.DataFrame(), ""
     scored = summary.copy()
     latency_cost = normalized_cost(scored["Latency (s)"])
     rtf_cost = normalized_cost(scored["Real-time factor"])
@@ -96,18 +97,39 @@ def recommendation(summary: pd.DataFrame, detailed: pd.DataFrame, use_case: str)
     if use_case == "Voice assistant":
         scored["Decision score"] = 0.60 * latency_cost + 0.25 * rtf_cost + 0.15 * wer_cost
         rationale = "prioritizes response time, then efficiency, while still accounting for intelligibility"
+        weights = "Weights: 60% latency, 25% real-time factor, 15% WER"
     elif use_case == "Audiobook":
-        long_wer = detailed[detailed["Category"] == "Long sentences"].groupby("Model", as_index=True)["WER"].mean()
-        long_cost = normalized_cost(scored["Model"].map(long_wer))
-        scored["Decision score"] = 0.60 * wer_cost + 0.25 * long_cost + 0.15 * rtf_cost
-        rationale = "prioritizes intelligibility overall and on longer passages, with efficiency as a tie-breaker"
+        prosody_wer = detailed[detailed["Category"] == "Prosody & punctuation"].groupby("Model", as_index=True)["WER"].mean()
+        prosody_cost = normalized_cost(scored["Model"].map(prosody_wer))
+        scored["Decision score"] = 0.60 * wer_cost + 0.25 * prosody_cost + 0.15 * rtf_cost
+        rationale = "prioritizes intelligibility overall and on prosody-heavy passages, with efficiency as a tie-breaker"
+        weights = "Weights: 60% WER, 25% prosody/punctuation WER, 15% real-time factor"
     else:
         scored["Decision score"] = 0.50 * wer_cost + 0.30 * latency_cost + 0.20 * rtf_cost
         rationale = "balances intelligibility, synthesis time, and synthesis efficiency"
+        weights = "Weights: 50% WER, 30% latency, 20% real-time factor"
     winner = scored.sort_values("Decision score").iloc[0]
     if detailed["WER"].dropna().empty:
         rationale += "; WER is unavailable, so this is a performance-only provisional recommendation"
-    return str(winner["Model"]), rationale
+    return str(winner["Model"]), rationale, scored.sort_values("Decision score"), weights
+
+
+def decision_table(scored_models: pd.DataFrame) -> str:
+    header = "<div class='decision-row decision-head'><div>Rank</div><div>Model</div><div>Score</div><div>WER</div><div>Latency</div><div>RTF</div></div>"
+    rows = []
+    for rank, (_, row) in enumerate(scored_models.iterrows(), start=1):
+        badge_class = "decision-badge decision-badge-win" if rank == 1 else "decision-badge"
+        rows.append(
+            "<div class='decision-row decision-body'>"
+            f"<div><span class='{badge_class}'>#{rank}</span></div>"
+            f"<div class='decision-model'>{html.escape(str(row['Model']))}</div>"
+            f"<div class='decision-value'>{row['Decision score']:.3f}</div>"
+            f"<div class='decision-value'>{row['WER'] * 100:.1f}%</div>"
+            f"<div class='decision-value'>{row['Latency (s)']:.2f}s</div>"
+            f"<div class='decision-value'>{row['Real-time factor']:.2f}x</div>"
+            "</div>"
+        )
+    return f"<div class='decision-table'>{header}{''.join(rows)}</div>"
 
 
 def audio_for(record: EvaluationRecord) -> bytes | None:
@@ -146,6 +168,15 @@ st.markdown("""
     .stButton button:active, [data-testid="stDownloadButton"] button:active { transform: translateY(1px); }
     .stButton button:disabled { background: #202020 !important; border-color: #70706E !important; color: #F5F5F3 !important; opacity: 1 !important; cursor: not-allowed; }
     [data-testid="stDataFrame"], [data-testid="stAudio"] { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+    .decision-table { border: 1px solid var(--line); border-radius: 6px; overflow: hidden; margin: .75rem 0 1rem; }
+    .decision-row { display: grid; grid-template-columns: .7fr 1.6fr 1fr 1fr 1fr 1fr; gap: .75rem; align-items: center; padding: .85rem 1rem; border-top: 1px solid var(--line); }
+    .decision-row:first-child { border-top: 0; }
+    .decision-head { background: #202020; color: var(--muted); font: 700 .72rem/1.2rem ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; text-transform: uppercase; }
+    .decision-body { background: #151515; color: var(--text); }
+    .decision-model { font-weight: 750; }
+    .decision-value { font-variant-numeric: tabular-nums; }
+    .decision-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 2.2rem; padding: .2rem .5rem; border-radius: 999px; background: #2A2A2A; border: 1px solid #565656; color: var(--text); font-weight: 800; }
+    .decision-badge-win { background: #F2F2F0; border-color: #F2F2F0; color: #090A0A; }
     [data-testid="stAlert"] { background: #1A1A1A !important; border: 1px solid #505050; }
     [data-testid="stAlert"] *, [data-testid="stAlert"] p { color: var(--text) !important; }
     [data-testid="stAlert"] svg { fill: #D6D6D3 !important; }
@@ -233,7 +264,7 @@ if not failures.empty:
 
 successful = df[df["Error"].isna()].copy()
 summary = successful.groupby("Model", as_index=False).agg({"WER": "mean", "Latency (s)": "mean", "Real-time factor": "mean", "Audio duration (s)": "mean"})
-arena_tab, dashboard_tab, records_tab = st.tabs(["Arena", "Trade-offs", "Evidence log"])
+arena_tab, dashboard_tab, records_tab = st.tabs(["Arena", "Decision Dashboard", "Evidence log"])
 with arena_tab:
     prompt_options = successful.drop_duplicates("Prompt").sort_values("Prompt")
     selected_id = st.selectbox("Compare prompt", prompt_options["Prompt"].tolist(), format_func=lambda prompt_id: f"{prompt_id} — {prompt_options.loc[prompt_options['Prompt'] == prompt_id, 'Category'].iloc[0]}")
@@ -267,6 +298,17 @@ with dashboard_tab:
     if summary.empty:
         st.info("No successful outputs to aggregate yet.")
     else:
+        st.markdown("<div class='eyebrow'>Model selection</div>", unsafe_allow_html=True)
+        st.subheader("Recommendation by deployment goal")
+        use_case = st.selectbox("Optimize selection for", ["Voice assistant", "Audiobook", "Balanced deployment"])
+        winner, rationale, scored_models, weights = recommendation(summary, successful, use_case)
+        st.success(f"Recommended: {winner}. The decision score {rationale}.")
+        st.caption(weights)
+        st.caption("Lower decision score is better. The raw evidence stays visible below so the recommendation is not a black box.")
+
+        st.markdown(decision_table(scored_models), unsafe_allow_html=True)
+
+        st.subheader("Model scorecard")
         metrics = st.columns(len(summary))
         for column, (_, row) in zip(metrics, summary.iterrows()):
             with column:
@@ -274,7 +316,7 @@ with dashboard_tab:
                 st.metric("Mean latency", metric(row["Latency (s)"], "s"))
                 st.caption(f"WER {percentage(row['WER'])} · RTF {metric(row['Real-time factor'], '×')}")
 
-        st.subheader("Latency versus intelligibility")
+        st.subheader("Decision trade-off: speed versus intelligibility")
         chart_frame = summary.dropna(subset=["Latency (s)"]).copy()
         if chart_frame["WER"].dropna().empty:
             chart = px.scatter(chart_frame, x="Latency (s)", y="Real-time factor", color="Model", text="Model", size="Audio duration (s)", size_max=32,
@@ -288,7 +330,7 @@ with dashboard_tab:
         chart.update_layout(height=380, paper_bgcolor="#090A0A", plot_bgcolor="#090A0A", legend_title_text="", font_color="#F5F5F3", xaxis_gridcolor="#3A3A3A", yaxis_gridcolor="#3A3A3A")
         st.plotly_chart(chart, width="stretch", config=PLOT_CONFIG)
 
-        st.subheader("Failure map by prompt category")
+        st.subheader("Risk map by prompt category")
         category = successful.groupby(["Category", "Model"], as_index=False)["WER"].mean().dropna()
         if category.empty:
             st.info("Configure ASR to populate the WER failure map. Performance metrics are still available above.")
@@ -304,11 +346,6 @@ with dashboard_tab:
             failure_map.update_traces(texttemplate="%{z:.1f}%", hovertemplate="Model: %{y}<br>Category: %{x}<br>Mean WER: %{z:.1f}%<extra></extra>")
             failure_map.update_layout(height=320, paper_bgcolor="#090A0A", plot_bgcolor="#090A0A", font_color="#F5F5F3", xaxis_gridcolor="#3A3A3A", yaxis_gridcolor="#3A3A3A")
             st.plotly_chart(failure_map, width="stretch", config=PLOT_CONFIG)
-
-        st.subheader("Use-case recommendation")
-        use_case = st.selectbox("Optimize selection for", ["Voice assistant", "Audiobook", "Balanced deployment"])
-        winner, rationale = recommendation(summary, successful, use_case)
-        st.success(f"Recommended: {winner}. The decision score {rationale}.")
 
 with records_tab:
     st.caption("Each row links a prompt, model settings, timing, audio artifact, ASR output, and error state. This is the audit trail behind the arena.")
